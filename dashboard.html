@@ -73,12 +73,14 @@
         <h3>1. Gemini Yapay Zeka</h3>
         <div class="row"><label>API Anahtarı (Google AI Studio'dan alınır)</label>
           <input id="geminiApiKey" type="password" placeholder="AIza..." /></div>
-        <div class="row"><label>Model</label>
-          <select id="geminiModel">
-            <option value="gemini-2.0-flash">gemini-2.0-flash (hızlı, önerilen)</option>
-            <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite (en ekonomik)</option>
-            <option value="gemini-1.5-pro">gemini-1.5-pro (en kaliteli)</option>
-          </select></div>
+        <div class="row"><label>Model adı (Google'dan "model artık yok" hatası alırsan güncel adı buraya yaz)</label>
+          <input id="geminiModel" list="modelList" type="text" placeholder="gemini-3.8-flash" />
+          <datalist id="modelList">
+            <option value="gemini-3.8-flash">hızlı — önerilen</option>
+            <option value="gemini-3.8-flash-lite">en ekonomik</option>
+            <option value="gemini-3.8-pro">en kaliteli</option>
+          </datalist></div>
+        <p class="hint">Güncel model listesi: <a href="https://aistudio.google.com/models" target="_blank">aistudio.google.com/models</a></p>
       </div>
 
       <div class="card">

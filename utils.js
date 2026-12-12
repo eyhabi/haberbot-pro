@@ -2,7 +2,7 @@
 
 export const DEFAULT_SETTINGS = {
   geminiApiKey: '',
-  geminiModel: 'gemini-2.0-flash',
+  geminiModel: 'gemini-3.8-flash',
   clientId: '',
   clientSecret: '',
   refreshToken: '',
@@ -157,7 +157,10 @@ export async function callGemini({ apiKey, model, prompt, schema, temperature = 
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const msg = data?.error?.message || 'Gemini HTTP ' + res.status;
+    let msg = data?.error?.message || 'Gemini HTTP ' + res.status;
+    if (/no longer available|not found|is not supported/i.test(msg)) {
+      msg += ' → Çözüm: Panel > Ayarlar > Gemini bölümünde model adını güncelleyin (örn. gemini-3.8-flash). Güncel liste: aistudio.google.com/models';
+    }
     throw new Error('Gemini hatası: ' + msg);
   }
   const parts = data?.candidates?.[0]?.content?.parts || [];
