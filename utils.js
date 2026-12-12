@@ -37,9 +37,23 @@ export const DEFAULT_SETTINGS = {
 
 const SETTINGS_KEY = 'hb_settings';
 
+const DEPRECATED_MODELS = {
+  'gemini-2.0-flash': 'gemini-3.8-flash',
+  'gemini-2.0-flash-lite': 'gemini-3.8-flash-lite',
+  'gemini-1.5-pro': 'gemini-3.8-pro',
+  'gemini-1.5-flash': 'gemini-3.8-flash',
+  'gemini-pro': 'gemini-3.8-pro'
+};
+
 export async function getSettings() {
   const obj = await chrome.storage.local.get(SETTINGS_KEY);
-  return { ...DEFAULT_SETTINGS, ...(obj[SETTINGS_KEY] || {}) };
+  const s = { ...DEFAULT_SETTINGS, ...(obj[SETTINGS_KEY] || {}) };
+  const upgraded = DEPRECATED_MODELS[s.geminiModel];
+  if (upgraded) {
+    s.geminiModel = upgraded;
+    chrome.storage.local.set({ [SETTINGS_KEY]: s }).catch(() => {});
+  }
+  return s;
 }
 
 export async function saveSettings(patch) {
