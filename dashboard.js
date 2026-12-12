@@ -1,4 +1,4 @@
-import { getSettings, saveSettings, fetchTrends, excerpt } from './utils.js';
+import { getSettings, saveSettings, fetchTrends, excerpt, NEWS_CATEGORIES } from './utils.js';
 
 const $ = sel => document.querySelector(sel);
 const $$ = sel => document.querySelectorAll(sel);
@@ -58,6 +58,20 @@ async function refreshState() {
   $('#tone').value = state.tone || 'haber';
   $('#imageMode').value = state.imageMode || 'hotlink';
   $('#imgbbKey').value = state.imgbbKey || '';
+  $('#pexelsKey').value = state.pexelsKey || '';
+  $('#pixabayKey').value = state.pixabayKey || '';
+  $('#aiProvider').value = state.aiProvider || 'auto';
+  $('#groqKey').value = state.groqKey || '';
+  $('#groqModel').value = state.groqModel || 'llama-3.3-70b-versatile';
+  $('#openrouterKey').value = state.openrouterKey || '';
+  $('#openrouterModel').value = state.openrouterModel || 'openrouter/free';
+  $('#useGoogleNews').checked = state.useGoogleNews !== false;
+  $('#articlesPerRun').value = state.articlesPerRun || 1;
+  $('#dailyLimit').value = state.dailyLimit || 0;
+  $('#activeFrom').value = state.activeFrom ?? 0;
+  $('#activeTo').value = state.activeTo ?? 24;
+  $('#addSourceLink').checked = state.addSourceLink !== false;
+  $('#socialPosts').checked = state.socialPosts !== false;
   $('#trendsEnabled').checked = !!state.trendsEnabled;
   $('#trendsGeo').value = state.trendsGeo || 'TR';
   $('#fixedKeywords').value = (state.fixedKeywords || []).join(', ');
@@ -85,6 +99,20 @@ async function refreshState() {
   renderLogs(state.logs || []);
   renderFeeds(state.feeds || []);
   renderHistory(state.history || []);
+  renderCategories(state.enabledCategories || []);
+}
+
+function renderCategories(enabled) {
+  $('#categoryGrid').innerHTML = Object.entries(NEWS_CATEGORIES).map(([key, cat]) => `
+    <label class="cat-chip">
+      <input type="checkbox" value="${key}" ${enabled.includes(key) ? 'checked' : ''} />
+      <span>${cat.label}</span>
+      <small>${cat.feeds.length} kaynak</small>
+    </label>`).join('');
+}
+
+function collectCategories() {
+  return [...$$('#categoryGrid input:checked')].map(i => i.value);
 }
 
 function renderLogs(logs) {
@@ -137,6 +165,31 @@ $('#btnAddFeed').addEventListener('click', async () => {
   toast('Kaynak eklendi.');
 });
 
+// --- Kaynakları test et ---
+$('#btnTestSources').addEventListener('click', async () => {
+  const btn = $('#btnTestSources');
+  btn.disabled = true;
+  btn.textContent = 'Test ediliyor…';
+  try {
+    await send('saveSettings', { patch: { enabledCategories: collectCategories(), useGoogleNews: $('#useGoogleNews').checked } });
+    const { results } = await send('testSources');
+    const okCount = results.filter(r => r.ok).length;
+    $('#trendsPreview').innerHTML = results.map(r => `
+      <li class="${r.ok ? 'src-ok' : 'src-fail'}">
+        <span>${r.ok ? '✅' : '❌'} <b>${esc(r.source)}</b> <small>(${esc(catLabel(r.category))})</small></span>
+        <span>${r.ok ? r.count + ' haber · ' + r.ms + ' ms' : esc(r.error || 'hata')}</span>
+      </li>`).join('');
+    toast(`Kaynak testi: ${okCount}/${results.length} çalışıyor.`);
+  } catch (e) {
+    toast('❌ ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔬 Kaynakları Test Et';
+  }
+});
+
+function catLabel(key) { return NEWS_CATEGORIES[key]?.label || key || '—'; }
+
 // --- Trends test ---
 $('#btnTestTrends').addEventListener('click', async () => {
   const btn = $('#btnTestTrends');
@@ -163,6 +216,21 @@ $('#btnSave').addEventListener('click', async () => {
     tone: $('#tone').value,
     imageMode: $('#imageMode').value,
     imgbbKey: $('#imgbbKey').value.trim(),
+    pexelsKey: $('#pexelsKey').value.trim(),
+    pixabayKey: $('#pixabayKey').value.trim(),
+    aiProvider: $('#aiProvider').value,
+    groqKey: $('#groqKey').value.trim(),
+    groqModel: $('#groqModel').value.trim() || 'llama-3.3-70b-versatile',
+    openrouterKey: $('#openrouterKey').value.trim(),
+    openrouterModel: $('#openrouterModel').value.trim() || 'openrouter/free',
+    useGoogleNews: $('#useGoogleNews').checked,
+    enabledCategories: collectCategories(),
+    articlesPerRun: Math.min(5, Math.max(1, +$('#articlesPerRun').value || 1)),
+    dailyLimit: Math.max(0, +$('#dailyLimit').value || 0),
+    activeFrom: Math.min(23, Math.max(0, +$('#activeFrom').value || 0)),
+    activeTo: Math.min(24, Math.max(1, +$('#activeTo').value || 24)),
+    addSourceLink: $('#addSourceLink').checked,
+    socialPosts: $('#socialPosts').checked,
     trendsEnabled: $('#trendsEnabled').checked,
     trendsGeo: $('#trendsGeo').value.trim().toUpperCase() || 'TR',
     fixedKeywords: $('#fixedKeywords').value.split(',').map(s => s.trim()).filter(Boolean),

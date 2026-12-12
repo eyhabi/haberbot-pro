@@ -1,6 +1,7 @@
 import {
-  getSettings, saveSettings, callGemini, fetchFeed, fetchTrends,
-  hashStr, slugify, excerpt, stripHtml, uuid
+  getSettings, saveSettings, callAIChain, fetchFeed, fetchTrends,
+  hashStr, slugify, excerpt, stripHtml, uuid,
+  catalogFeeds, commonsImage, pexelsImage, pixabayImage
 } from './utils.js';
 
 const ALARM = 'hb-auto-run';
@@ -21,7 +22,27 @@ async function bumpStats(patch) {
   const s = await getSettings();
   const stats = { ...s.stats };
   for (const [k, v] of Object.entries(patch)) stats[k] = (stats[k] || 0) + v;
+  const today = new Date().toDateString();
+  if (stats.todayDate !== today) { stats.todayDate = today; stats.today = 0; }
+  if (patch.today) stats.today = (s.stats.today || 0) + patch.today;
   await saveSettings({ stats });
+}
+
+function withinActiveHours(s) {
+  const h = new Date().getHours();
+  const from = Number(s.activeFrom ?? 0);
+  const to = Number(s.activeTo ?? 24);
+  if (from <= to) return h >= from && h < to;
+  return h >= from || h < to;
+}
+
+async function dailyLimitReached(s) {
+  const limit = Number(s.dailyLimit || 0);
+  if (limit <= 0) return false;
+  const st = s.stats || {};
+  const today = new Date().toDateString();
+  const todayCount = st.todayDate === today ? (st.today || 0) : 0;
+  return todayCount >= limit;
 }
 
 // ---------------- Google OAuth (Blogger) ----------------
@@ -141,17 +162,54 @@ export async function listBlogs() {
 
 // ---------------- Görsel ----------------
 
-async function findImage(item, settings) {
-  if (settings.imageMode === 'none') return null;
-  if (item.image) return item.image;
+async function findImage(item, settings, imageQuery = '') {
+  if (settings.imageMode === 'none') return { url: null, origin: '' };
+  const exclude = [];
+  // 1) Kaynak görseli (RSS enclosure veya og:image)
+  if (item.image) {
+    if (settings.imageMode === 'hotlink') return { url: item.image, origin: 'kaynak' };
+    if (isUsable(item.image)) exclude.push(item.image);
+  } else {
+    try {
+      const res = await fetch(item.link, { credentials: 'omit' });
+      const html = await res.text();
+      const og = (html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) || [])[1] ||
+        (html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i) || [])[1];
+      if (og && settings.imageMode === 'hotlink') return { url: og, origin: 'kaynak (og:image)' };
+      if (og) exclude.push(og);
+    } catch { /* görsel opsiyonel */ }
+  }
+  if (settings.imageMode === 'hotlink') return { url: item.image || null, origin: 'kaynak' };
+  const query = imageQuery || item.title.slice(0, 60);
+  // 2) Wikimedia Commons (açık lisans)
+  if (settings.imageMode === 'auto' || settings.imageMode === 'commons') {
+    try {
+      const c = await commonsImage(query, exclude);
+      if (c) return { url: c, origin: 'Wikimedia Commons' };
+    } catch (e) { await log('error', 'Commons: ' + e.message); }
+  }
+  // 3) Pexels
+  if (settings.pexelsKey && (settings.imageMode === 'auto' || settings.imageMode === 'stock')) {
+    try {
+      const p = await pexelsImage(query, settings.pexelsKey, exclude);
+      if (p) return { url: p, origin: 'Pexels' };
+    } catch (e) { await log('error', 'Pexels: ' + e.message); }
+  }
+  // 4) Pixabay
+  if (settings.pixabayKey && (settings.imageMode === 'auto' || settings.imageMode === 'stock')) {
+    try {
+      const p = await pixabayImage(query, settings.pixabayKey, exclude);
+      if (p) return { url: p, origin: 'Pixabay' };
+    } catch (e) { await log('error', 'Pixabay: ' + e.message); }
+  }
+  return { url: null, origin: '' };
+}
+
+function isUsable(url) {
   try {
-    const res = await fetch(item.link, { credentials: 'omit' });
-    const html = await res.text();
-    const og = (html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) || [])[1] ||
-      (html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i) || [])[1];
-    if (og) return og;
-  } catch { /* görsel opsiyonel */ }
-  return null;
+    const u = new URL(url);
+    return !u.hostname.endsWith('.gstatic.com') && u.hostname !== 'news.google.com';
+  } catch { return false; }
 }
 
 async function uploadToImgbb(imageUrl, settings) {
@@ -185,6 +243,7 @@ Aşağıdaki kaynak haberi temel alarak, TAMAMEN ÖZGÜN yeni bir Türkçe haber
 Kaynaktan kelimesi kelimesine kopyalama; bilgiyi yeniden yorumla, farklı bir yapı ve anlatım kullan.
 
 KAYNAK BAŞLIK: ${item.title}
+KAYNAK KAYNAK ADI: ${item.sourceName || 'Haber kaynağı'}
 KAYNAK ÖZET: ${item.description}
 ${articleText ? 'KAYNAK MAKALE METNİ (kısmi):\n' + articleText.slice(0, 6000) : ''}
 
@@ -204,7 +263,8 @@ JSON olarak döndürülmesi gereken alanlar:
 - content: yukarıdaki kurallara uygun HTML makale gövdesi
 - labels: 3-5 adet Blogger etiketi (dizi)
 - imageAlt: öne çıkan görsel için SEO uyumlu alt metni
-- summary: 1-2 cümlelik özet`;
+- imageQuery: görsel araması için 2-4 kelimelik açıklayıcı İngilizce fotoğraf sorgusu (örn. "istanbul traffic night")
+- summary: 1-2 cümlelik özet${settings.socialPosts ? `\n- social: obje; x (280 karakter, 1-2 hashtag), facebook (2-3 cümle, link daveti), linkedin (profesyonel 2-4 cümle) alanlarıyla paylaşım metinleri` : ''}`;
 }
 
 const SCHEMA = {
@@ -217,35 +277,47 @@ const SCHEMA = {
     content: { type: 'STRING' },
     labels: { type: 'ARRAY', items: { type: 'STRING' } },
     imageAlt: { type: 'STRING' },
-    summary: { type: 'STRING' }
+    imageQuery: { type: 'STRING' },
+    summary: { type: 'STRING' },
+    social: {
+      type: 'OBJECT',
+      properties: {
+        x: { type: 'STRING' },
+        facebook: { type: 'STRING' },
+        linkedin: { type: 'STRING' }
+      }
+    }
   },
   required: ['title', 'content', 'labels', 'imageAlt']
 };
 
 // ---------------- Ana pipeline ----------------
 
+async function buildFeedQueue(settings) {
+  const custom = (settings.feeds || []).filter(Boolean).map(url => ({ url, source: 'Özel kaynak', category: 'gundem' }));
+  const catalog = settings.useCatalogSources === false ? [] : catalogFeeds(settings.enabledCategories, settings.useGoogleNews !== false);
+  return [...custom, ...catalog];
+}
+
 async function pickFeedItem(settings) {
-  const feeds = (settings.feeds || []).filter(Boolean);
-  if (!feeds.length) throw new Error('Kaynak RSS listesi boş. Ayarlar > Kaynaklar sekmesinden ekleyin.');
-  let cursor = settings.feedCursor % feeds.length;
+  const feeds = await buildFeedQueue(settings);
+  if (!feeds.length) throw new Error('Aktif kaynak yok. Panel > Kaynaklar sekmesinden kategori veya özel RSS ekleyin.');
+  const seen = settings.seen || {};
   for (let attempt = 0; attempt < feeds.length; attempt++) {
-    const feedUrl = feeds[cursor];
+    const feed = feeds[(settings.feedCursor + attempt) % feeds.length];
     try {
-      const items = await fetchFeed(feedUrl);
-      const seen = settings.seen || {};
-      const fresh = items.find(it => !seen[hashStr(it.link)] && !seen[hashStr(it.title.toLowerCase())]);
+      const items = await fetchFeed(feed.url);
+      const fresh = items.find(it => it.link && !seen[hashStr(it.link)] && !seen[hashStr(it.title.toLowerCase())]);
       if (fresh) {
-        await saveSettings({ feedCursor: (cursor + 1) % feeds.length });
-        return { item: fresh, feedUrl };
+        await saveSettings({ feedCursor: (settings.feedCursor + attempt + 1) % feeds.length });
+        return { item: { ...fresh, sourceName: feed.source, category: feed.category }, feedUrl: `${feed.url} (${feed.source})` };
       }
-      await log('info', `Yeni haber yok: ${feedUrl}`);
     } catch (e) {
-      await log('error', `Feed okunamadı (${feedUrl}): ${e.message}`);
+      await log('error', `Feed okunamadı (${feed.source}): ${e.message}`);
     }
-    cursor = (cursor + 1) % feeds.length;
   }
-  await saveSettings({ feedCursor: cursor });
-  throw new Error('Tüm kaynaklarda işlenmemiş haber bulunamadı.');
+  await saveSettings({ feedCursor: (settings.feedCursor + 1) % feeds.length });
+  throw new Error('Tüm kaynaklarda işlenmemiş haber bulunamadı. Bir süre sonra tekrar denenecek.');
 }
 
 async function fetchArticleText(item) {
@@ -288,18 +360,19 @@ async function generateOne(settings, { forceItem } = {}) {
 
   const articleText = await fetchArticleText(item);
 
-  const { parsed: article, usage } = await callGemini({
-    apiKey: settings.geminiApiKey,
-    model: settings.geminiModel,
+  const { parsed: article, usage, provider } = await callAIChain(settings, {
     prompt: buildPrompt({ item, trends, settings, articleText }),
     schema: SCHEMA
   });
-  await bumpStats({ tokens: (usage.totalTokenCount || 0), generated: 1 });
+  await bumpStats({ tokens: (usage.totalTokenCount || usage.total_tokens || 0), generated: 1 });
+  if (provider) await log('info', `AI sağlayıcı: ${provider}`);
 
-  // Görsel
+  // Görsel zinciri
   let imageUrl = null;
   if (settings.imageMode !== 'none') {
-    imageUrl = await findImage(item, settings);
+    const found = await findImage(item, settings, article.imageQuery || '');
+    imageUrl = found.url;
+    if (imageUrl) await log('info', `Görsel kaynağı: ${found.origin}`);
     if (imageUrl && settings.imageMode === 'imgbb' && settings.imgbbKey) {
       try { imageUrl = await uploadToImgbb(imageUrl, settings); }
       catch (e) { await log('error', 'ImgBB yüklenemedi, hotlink kullanılacak: ' + e.message); }
@@ -309,7 +382,11 @@ async function generateOne(settings, { forceItem } = {}) {
     ? `<figure><img src="${imageUrl}" alt="${article.imageAlt || article.title}" title="${article.seoTitle || article.title}" loading="lazy" /><figcaption>${article.imageAlt || ''}</figcaption></figure>`
     : '';
 
-  const html = buildPostHtml({ article, imageHtml });
+  const sourceLink = settings.addSourceLink
+    ? `<p style="font-size:13px;color:#666"><em>Kaynak: <a href="${item.link}" target="_blank" rel="noopener">${item.sourceName || 'Haber kaynağı'}</a></em></p>`
+    : '';
+
+  const html = buildPostHtml({ article, imageHtml }) + sourceLink;
   const labels = (article.labels || []).slice(0, 5);
 
   // Blogger'a gönder
@@ -350,7 +427,9 @@ async function generateOne(settings, { forceItem } = {}) {
     summary: article.summary || '',
     imageUrl: imageUrl || '',
     source: item.link,
-    sourceTitle: item.title,
+    sourceName: item.sourceName || '',
+    category: item.category || '',
+    social: article.social || null,
     blogUrl: postUrl,
     status: settings.blogId ? (settings.publishMode === 'publish' ? 'published' : 'draft') : 'generated'
   }, ...(s.history || [])].slice(0, MAX_HISTORY);
@@ -371,16 +450,54 @@ export async function runOnce() {
   running = true;
   try {
     const settings = await getSettings();
-    if (!settings.geminiApiKey) throw new Error('Gemini API anahtarı ayarlanmamış. Ayarlar sekmesine girin.');
-    const result = await generateOne(settings);
-    return result;
-  } catch (e) {
-    await bumpStats({ failed: 1 });
-    await log('error', '❌ ' + e.message);
-    throw e;
+    if (settings.autoEnabled && !withinActiveHours(settings)) {
+      await log('info', `Çalışma saatleri dışında (${settings.activeFrom}:00–${settings.activeTo}:00), atlandı.`);
+      return null;
+    }
+    if (await dailyLimitReached(settings)) {
+      await log('info', `Günlük limite ulaşıldı (${settings.dailyLimit} makale), bugünlük durdu.`);
+      return null;
+    }
+    const hasAI = settings.geminiApiKey || settings.groqKey || settings.openrouterKey;
+    if (!hasAI) throw new Error('AI sağlayıcı anahtarı ayarlanmamış. Ayarlar > AI Sağlayıcılar bölümünden ekleyin.');
+
+    const batch = Math.max(1, Math.min(5, Number(settings.articlesPerRun) || 1));
+    const results = [];
+    for (let i = 0; i < batch; i++) {
+      if (await dailyLimitReached(await getSettings())) {
+        await log('info', 'Günlük limite ulaşıldı, seri durduruldu.');
+        break;
+      }
+      try {
+        results.push(await generateOne(await getSettings()));
+        await bumpStats({ today: 1 });
+      } catch (e) {
+        await bumpStats({ failed: 1 });
+        await log('error', '❌ ' + e.message);
+        if (/işlenmemiş haber bulunamadı/.test(e.message)) break;
+      }
+    }
+    if (!results.length) throw new Error('Bu turda makale üretilemedi (loglara bakın).');
+    return results.length === 1 ? results[0] : { batch: results.length, results };
   } finally {
     running = false;
   }
+}
+
+export async function testSources() {
+  const settings = await getSettings();
+  const feeds = await buildFeedQueue(settings);
+  const results = await Promise.all(feeds.map(async f => {
+    const started = Date.now();
+    try {
+      const items = await fetchFeed(f.url);
+      return { source: f.source, category: f.category, ok: true, count: items.length, ms: Date.now() - started };
+    } catch (e) {
+      return { source: f.source, category: f.category, ok: false, error: e.message, ms: Date.now() - started };
+    }
+  }));
+  results.sort((a, b) => (a.category || '').localeCompare(b.category || '') || b.count - a.count);
+  return results;
 }
 
 // ---------------- Zamanlama ----------------
@@ -429,6 +546,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         }
         case 'listBlogs': {
           sendResponse({ ok: true, blogs: await listBlogs() });
+          break;
+        }
+        case 'testSources': {
+          sendResponse({ ok: true, results: await testSources() });
           break;
         }
         case 'clearHistory': {

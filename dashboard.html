@@ -44,8 +44,17 @@
     <!-- KAYNAKLAR -->
     <section id="tab-sources" class="panel">
       <div class="card">
-        <h3>RSS Kaynakları</h3>
-        <p class="hint">Haberlerin çekileceği RSS akışları. Sırayla taranır, işlenmemiş en yeni haber alınır.</p>
+        <div class="row spread">
+          <h3>Haber Kategorileri</h3>
+          <button id="btnTestSources" class="btn small">🔬 Kaynakları Test Et</button>
+        </div>
+        <p class="hint">50+ RSS kaynağı kategorilere ayrıldı. Seçtiğin kategorilerdeki tüm yayıncılar (TRT, NTV, AA, CNN Türk, BBC, DW, Euronews, Hürriyet, Milliyet, Habertürk, Sözcü, T24, Bloomberg HT, Webrazzi, Technopat + Google Haberler) taranır.</p>
+        <div id="categoryGrid" class="cat-grid"></div>
+        <label class="switch-row"><input type="checkbox" id="useGoogleNews" /><span>Google Haberler keşif akışlarını da kullan</span></label>
+      </div>
+      <div class="card">
+        <h3>Özel RSS Kaynakları</h3>
+        <p class="hint">Kendi RSS akışların kataloğa ek olarak taranır.</p>
         <div class="row">
           <input id="newFeed" type="url" placeholder="https://ornek.com/rss" />
           <button id="btnAddFeed" class="btn primary">Ekle</button>
@@ -70,21 +79,7 @@
     <!-- AYARLAR -->
     <section id="tab-settings" class="panel">
       <div class="card">
-        <h3>1. Gemini Yapay Zeka</h3>
-        <div class="row"><label>API Anahtarı (Google AI Studio'dan alınır)</label>
-          <input id="geminiApiKey" type="password" placeholder="AIza..." /></div>
-        <div class="row"><label>Model adı (Google'dan "model artık yok" hatası alırsan güncel adı buraya yaz)</label>
-          <input id="geminiModel" list="modelList" type="text" placeholder="gemini-3.8-flash" />
-          <datalist id="modelList">
-            <option value="gemini-3.8-flash">hızlı — önerilen</option>
-            <option value="gemini-3.8-flash-lite">en ekonomik</option>
-            <option value="gemini-3.8-pro">en kaliteli</option>
-          </datalist></div>
-        <p class="hint">Güncel model listesi: <a href="https://aistudio.google.com/models" target="_blank">aistudio.google.com/models</a></p>
-      </div>
-
-      <div class="card">
-        <h3>2. Blogger Bağlantısı</h3>
+        <h3>1. Blogger Bağlantısı</h3>
         <ol class="steps">
           <li><a href="https://console.cloud.google.com/apis/credentials" target="_blank">Google Cloud Console</a> → OAuth Client ID (Web uygulaması) oluştur.</li>
           <li>Yetkili yönlendirme URI'si olarak şunu ekle: <code id="redirectUri">—</code></li>
@@ -106,7 +101,7 @@
       </div>
 
       <div class="card">
-        <h3>3. İçerik Üretimi</h3>
+        <h3>2. İçerik Üretimi</h3>
         <div class="row"><label>Kelime sayısı (hedef)</label><input id="wordCount" type="number" min="200" max="2000" step="50" /></div>
         <div class="row"><label>Üslup</label>
           <select id="tone">
@@ -121,24 +116,73 @@
       </div>
 
       <div class="card">
-        <h3>4. Görsel</h3>
+        <h3>3. AI Sağlayıcılar (yedek zinciri)</h3>
+        <div class="row"><label>Sağlayıcı stratejisi</label>
+          <select id="aiProvider">
+            <option value="auto">Otomatik yedek zinciri (önerilen)</option>
+            <option value="gemini">Sadece Gemini</option>
+            <option value="groq">Sadece Groq</option>
+            <option value="openrouter">Sadece OpenRouter</option>
+          </select></div>
+        <div class="row"><label>Gemini API anahtarı</label>
+          <input id="geminiApiKey" type="password" placeholder="AIza... (aistudio.google.com/apikey)" /></div>
+        <div class="row"><label>Gemini model adı</label>
+          <input id="geminiModel" list="modelList" type="text" placeholder="gemini-3.8-flash" />
+          <datalist id="modelList">
+            <option value="gemini-3.8-flash">hızlı — önerilen</option>
+            <option value="gemini-3.8-flash-lite">en ekonomik</option>
+            <option value="gemini-3.8-pro">en kaliteli</option>
+          </datalist></div>
+        <p class="hint">Güncel model listesi: <a href="https://aistudio.google.com/models" target="_blank">aistudio.google.com/models</a></p>
+        <div class="row"><label>Groq API anahtarı (console.groq.com — ücretsiz, hızlı)</label>
+          <input id="groqKey" type="password" placeholder="gsk_..." /></div>
+        <div class="row"><label>Groq model</label>
+          <input id="groqModel" type="text" placeholder="llama-3.3-70b-versatile" /></div>
+        <div class="row"><label>OpenRouter API anahtarı (openrouter.ai — ücretsiz modeller)</label>
+          <input id="openrouterKey" type="password" placeholder="sk-or-..." /></div>
+        <div class="row"><label>OpenRouter model</label>
+          <input id="openrouterModel" type="text" placeholder="openrouter/free" /></div>
+        <p class="hint">Otomatik zincirde bir sağlayıcı başarısız olursa sıradaki denenir. En az bir anahtar yeterli.</p>
+      </div>
+
+      <div class="card">
+        <h3>4. Görsel Zinciri</h3>
         <div class="row"><label>Görsel modu</label>
           <select id="imageMode">
-            <option value="hotlink">Kaynak görseline direkt bağlantı (önerilen)</option>
-            <option value="imgbb">ImgBB'ye otomatik yükle (ücretsiz API anahtarı gerekir)</option>
+            <option value="auto">Otomatik zincir: kaynak → Wikimedia Commons → Pexels/Pixabay (önerilen)</option>
+            <option value="hotlink">Sadece kaynak görseline bağlantı</option>
+            <option value="commons">Sadece Wikimedia Commons (açık lisans)</option>
+            <option value="stock">Sadece Pexels/Pixabay (anahtar gerekir)</option>
+            <option value="imgbb">Kaynak görselini ImgBB'ye yükle</option>
             <option value="none">Görsel kullanma</option>
           </select></div>
         <div class="row"><label>ImgBB API anahtarı (opsiyonel)</label>
           <input id="imgbbKey" type="password" placeholder="api.imgbb.com'dan ücretsiz alın" /></div>
-        <p class="hint">Görsellere otomatik olarak SEO uyumlu <code>alt</code> ve <code>title</code> etiketi atanır.</p>
+        <div class="row"><label>Pexels API anahtarı (opsiyonel — pexels.com/api)</label>
+          <input id="pexelsKey" type="password" /></div>
+        <div class="row"><label>Pixabay API anahtarı (opsiyonel — pixabay.com/api/docs)</label>
+          <input id="pixabayKey" type="password" /></div>
+        <p class="hint">Görsellere otomatik SEO uyumlu <code>alt</code> + <code>title</code> atanır; haber konusuna göre görsel sorgusu AI tarafından üretilir.</p>
       </div>
 
       <div class="card">
-        <h3>5. Otomasyon</h3>
+        <h3>5. Profesyonel Otomasyon</h3>
         <label class="switch-row"><input type="checkbox" id="autoEnabled" /><span>Otomatik çalışma açık</span></label>
         <div class="row"><label>Çalışma sıklığı (dakika, en az 5)</label>
           <input id="intervalMinutes" type="number" min="5" max="1440" /></div>
-        <p class="hint">Chrome açık olduğu sürece seçtiğin aralıkla haber otomatik üretilir ve Blogger'a gönderilir.</p>
+        <div class="row"><label>Tur başına makale sayısı (1-5)</label>
+          <input id="articlesPerRun" type="number" min="1" max="5" /></div>
+        <div class="row"><label>Günlük makale limiti (0 = sınırsız)</label>
+          <input id="dailyLimit" type="number" min="0" max="200" /></div>
+        <div class="grid2">
+          <div class="row"><label>Aktif saat başlangıç (0-23)</label>
+            <input id="activeFrom" type="number" min="0" max="23" /></div>
+          <div class="row"><label>Aktif saat bitiş (1-24)</label>
+            <input id="activeTo" type="number" min="1" max="24" /></div>
+        </div>
+        <label class="switch-row"><input type="checkbox" id="addSourceLink" /><span>Makale sonuna kaynak linki ekle (Google için iyi pratik)</span></label>
+        <label class="switch-row"><input type="checkbox" id="socialPosts" /><span>Sosyal medya paylaşım metinleri üret (X, Facebook, LinkedIn)</span></label>
+        <p class="hint">Chrome açık olduğu sürece seçtiğin aralıkla, aktif saatler içinde ve günlük limite kadar haber üretilir.</p>
       </div>
 
       <div class="actions-bar"><button id="btnSave" class="btn primary big">Ayarları Kaydet</button><span id="saveMsg" class="hint"></span></div>

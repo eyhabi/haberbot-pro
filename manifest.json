@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "HaberBot Pro — AI Haber & SEO Botu",
-  "version": "1.0.0",
-  "description": "Gemini yapay zekalı otomatik haber toplama, %100 özgünleştirme, canlı SEO analiz, Google Trends entegrasyonu ve Blogger'a tam otomatik yayın.",
+  "version": "1.1.0",
+  "description": "Gemini/Groq/OpenRouter AI zinciri, 50+ haber kaynağı, otomatik görsel zinciri, canlı SEO analiz, Google Trends ve Blogger'a tam otomatik yayın.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",

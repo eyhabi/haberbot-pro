@@ -16,13 +16,29 @@ export const DEFAULT_SETTINGS = {
   wordCount: 500,
   tone: 'haber',
   language: 'tr',
-  imageMode: 'hotlink', // hotlink | imgbb | none
+  imageMode: 'auto', // auto | hotlink | commons | stock | none
   imgbbKey: '',
+  pexelsKey: '',
+  pixabayKey: '',
+  aiProvider: 'auto', // auto | gemini | groq | openrouter
+  groqKey: '',
+  groqModel: 'llama-3.3-70b-versatile',
+  openrouterKey: '',
+  openrouterModel: 'openrouter/free',
   trendsEnabled: true,
   trendsGeo: 'TR',
   trendsKeywords: [],
   fixedKeywords: [],
   authorNote: '',
+  enabledCategories: ['sondakika', 'gundem', 'ekonomi', 'spor', 'teknoloji', 'dunya'],
+  useGoogleNews: true,
+  useCatalogSources: true,
+  articlesPerRun: 1,
+  dailyLimit: 0,
+  activeFrom: 0,
+  activeTo: 24,
+  addSourceLink: true,
+  socialPosts: true,
   feeds: [
     'https://www.ntv.com.tr/gundem.rss',
     'https://www.hurriyet.com.tr/rss/anasayfa',
@@ -32,7 +48,7 @@ export const DEFAULT_SETTINGS = {
   seen: {},
   history: [],
   logs: [],
-  stats: { generated: 0, published: 0, failed: 0, tokens: 0 }
+  stats: { generated: 0, published: 0, failed: 0, tokens: 0, today: 0, todayDate: '' }
 };
 
 const SETTINGS_KEY = 'hb_settings';
@@ -196,4 +212,245 @@ export async function fetchTrends(geo = 'TR') {
     .map(m => decodeEntities(pick(m[1], ['title'])).trim())
     .filter(Boolean)
     .slice(0, 10);
+}
+
+// ---------------- Kaynak kataloğu (15+ yayıncı, kategori bazlı) ----------------
+
+const GN = (q) => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=tr&gl=TR&ceid=TR:tr`;
+
+export const NEWS_CATEGORIES = {
+  sondakika: {
+    label: 'Son Dakika',
+    feeds: [
+      { url: 'https://www.trthaber.com/sondakika.rss', source: 'TRT Haber' },
+      { url: 'https://www.ntv.com.tr/son-dakika.rss', source: 'NTV' },
+      { url: 'https://www.aa.com.tr/tr/rss/default?cat=guncel', source: 'Anadolu Ajansı' },
+      { url: 'https://www.cnnturk.com/feed/rss/all/news', source: 'CNN Türk' },
+      { url: 'https://www.haberturk.com/rss/kategori/sondakika.xml', source: 'Habertürk' },
+      { url: 'https://www.cumhuriyet.com.tr/rss/son_dakika.xml', source: 'Cumhuriyet' },
+      { url: GN('son dakika'), source: 'Google Haberler' }
+    ]
+  },
+  gundem: {
+    label: 'Gündem',
+    feeds: [
+      { url: 'https://www.ntv.com.tr/gundem.rss', source: 'NTV' },
+      { url: 'https://www.trthaber.com/gundem_articles.rss', source: 'TRT Haber' },
+      { url: 'https://www.aa.com.tr/tr/rss/default?cat=guncel', source: 'Anadolu Ajansı' },
+      { url: 'https://www.cnnturk.com/feed/rss/turkiye/news', source: 'CNN Türk' },
+      { url: 'https://www.hurriyet.com.tr/rss/gundem', source: 'Hürriyet' },
+      { url: 'https://www.milliyet.com.tr/rss/gundem', source: 'Milliyet' },
+      { url: 'https://www.sozcu.com.tr/feeds/all-news.xml', source: 'Sözcü' },
+      { url: 'https://t24.com.tr/rss/haberler', source: 'T24' },
+      { url: GN('Türkiye gündem'), source: 'Google Haberler' }
+    ]
+  },
+  ekonomi: {
+    label: 'Ekonomi',
+    feeds: [
+      { url: 'https://www.trthaber.com/ekonomi_articles.rss', source: 'TRT Haber' },
+      { url: 'https://www.ntv.com.tr/ekonomi.rss', source: 'NTV' },
+      { url: 'https://www.bloomberght.com/rss', source: 'Bloomberg HT' },
+      { url: 'https://www.hurriyet.com.tr/rss/ekonomi', source: 'Hürriyet' },
+      { url: 'https://www.milliyet.com.tr/rss/ekonomi', source: 'Milliyet' },
+      { url: 'https://www.cnnturk.com/feed/rss/ekonomi/news', source: 'CNN Türk' },
+      { url: GN('ekonomi döviz altın'), source: 'Google Haberler' }
+    ]
+  },
+  spor: {
+    label: 'Spor',
+    feeds: [
+      { url: 'https://www.trthaber.com/spor_articles.rss', source: 'TRT Haber' },
+      { url: 'https://www.ntv.com.tr/spor.rss', source: 'NTV' },
+      { url: 'https://www.cnnturk.com/feed/rss/spor/news', source: 'CNN Türk' },
+      { url: 'https://www.hurriyet.com.tr/rss/spor', source: 'Hürriyet' },
+      { url: 'https://www.milliyet.com.tr/rss/spor', source: 'Milliyet' },
+      { url: GN('spor transfer'), source: 'Google Haberler' }
+    ]
+  },
+  teknoloji: {
+    label: 'Teknoloji',
+    feeds: [
+      { url: 'https://www.trthaber.com/bilim_teknoloji_articles.rss', source: 'TRT Haber' },
+      { url: 'https://www.ntv.com.tr/teknoloji.rss', source: 'NTV' },
+      { url: 'https://www.aa.com.tr/tr/rss/default?cat=teknoloji', source: 'Anadolu Ajansı' },
+      { url: 'https://www.technopat.net/feed/', source: 'Technopat' },
+      { url: 'https://webrazzi.com/feed/', source: 'Webrazzi' },
+      { url: 'https://www.cnnturk.com/feed/rss/teknoloji/news', source: 'CNN Türk' },
+      { url: GN('teknoloji yapay zeka'), source: 'Google Haberler' }
+    ]
+  },
+  bilim: {
+    label: 'Bilim & Uzay',
+    feeds: [
+      { url: 'https://www.aa.com.tr/tr/rss/default?cat=bilim', source: 'Anadolu Ajansı' },
+      { url: 'https://www.ntv.com.tr/bilim.rss', source: 'NTV' },
+      { url: GN('bilim uzay keşif'), source: 'Google Haberler' }
+    ]
+  },
+  dunya: {
+    label: 'Dünya',
+    feeds: [
+      { url: 'https://www.trthaber.com/dunya_articles.rss', source: 'TRT Haber' },
+      { url: 'https://www.ntv.com.tr/dunya.rss', source: 'NTV' },
+      { url: 'https://feeds.bbci.co.uk/turkce/rss.xml', source: 'BBC Türkçe' },
+      { url: 'https://rss.dw.com/rdf/rss-tur-all', source: 'DW Türkçe' },
+      { url: 'https://tr.euronews.com/rss', source: 'Euronews' },
+      { url: 'https://www.hurriyet.com.tr/rss/dunya', source: 'Hürriyet' },
+      { url: GN('dünya haberleri'), source: 'Google Haberler' }
+    ]
+  },
+  saglik: {
+    label: 'Sağlık',
+    feeds: [
+      { url: 'https://www.trthaber.com/saglik_articles.rss', source: 'TRT Haber' },
+      { url: 'https://www.ntv.com.tr/saglik.rss', source: 'NTV' },
+      { url: 'https://www.aa.com.tr/tr/rss/default?cat=saglik', source: 'Anadolu Ajansı' },
+      { url: GN('sağlık araştırma'), source: 'Google Haberler' }
+    ]
+  },
+  kultur: {
+    label: 'Kültür & Sanat',
+    feeds: [
+      { url: 'https://www.trthaber.com/kultur_sanat_articles.rss', source: 'TRT Haber' },
+      { url: 'https://www.ntv.com.tr/sanat.rss', source: 'NTV' },
+      { url: 'https://www.aa.com.tr/tr/rss/default?cat=kultur-sanat', source: 'Anadolu Ajansı' },
+      { url: 'https://www.cnnturk.com/feed/rss/kultur-sanat/news', source: 'CNN Türk' },
+      { url: GN('kültür sanat sinema'), source: 'Google Haberler' }
+    ]
+  },
+  otomotiv: {
+    label: 'Otomotiv',
+    feeds: [
+      { url: 'https://www.ntv.com.tr/otomobil.rss', source: 'NTV' },
+      { url: GN('otomotiv elektrikli araç'), source: 'Google Haberler' }
+    ]
+  }
+};
+
+export function catalogFeeds(enabledCategories, useGoogleNews = true) {
+  const out = [];
+  for (const cat of enabledCategories || []) {
+    const group = NEWS_CATEGORIES[cat];
+    if (!group) continue;
+    for (const f of group.feeds) {
+      if (!useGoogleNews && f.source === 'Google Haberler') continue;
+      out.push({ ...f, category: cat });
+    }
+  }
+  return out;
+}
+
+// ---------------- Çoklu AI zinciri: Gemini → Groq → OpenRouter ----------------
+
+function extractJson(text) {
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error('AI yanıtı JSON içermiyor: ' + excerpt(text, 150));
+  return JSON.parse(m[0]);
+}
+
+async function callOpenAICompatible({ endpoint, apiKey, model, prompt, providerName }) {
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: 'system', content: 'Yalnızca geçerli JSON döndür. Başka hiçbir metin yazma.' },
+        { role: 'user', content: prompt }
+      ],
+      temperature: 0.8,
+      response_format: { type: 'json_object' }
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = data?.error?.message || data?.message || `${providerName} HTTP ${res.status}`;
+    throw new Error(`${providerName} hatası: ${msg}`);
+  }
+  const content = data?.choices?.[0]?.message?.content || '';
+  return { parsed: extractJson(content), usage: data?.usage || {} };
+}
+
+export async function callAIChain(settings, { prompt, schema }) {
+  const attempts = [];
+  if (settings.aiProvider === 'auto' || settings.aiProvider === 'gemini') {
+    if (settings.geminiApiKey) attempts.push(['gemini', async () => {
+      const r = await callGemini({ apiKey: settings.geminiApiKey, model: settings.geminiModel, prompt, schema });
+      return { ...r, provider: 'Gemini' };
+    }]);
+  }
+  if (settings.aiProvider === 'auto' || settings.aiProvider === 'groq') {
+    if (settings.groqKey) attempts.push(['groq', async () => {
+      const r = await callOpenAICompatible({
+        endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+        apiKey: settings.groqKey, model: settings.groqModel || 'llama-3.3-70b-versatile',
+        prompt, providerName: 'Groq'
+      });
+      return { ...r, provider: 'Groq' };
+    }]);
+  }
+  if (settings.aiProvider === 'auto' || settings.aiProvider === 'openrouter') {
+    if (settings.openrouterKey) attempts.push(['openrouter', async () => {
+      const r = await callOpenAICompatible({
+        endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+        apiKey: settings.openrouterKey, model: settings.openrouterModel || 'openrouter/free',
+        prompt, providerName: 'OpenRouter'
+      });
+      return { ...r, provider: 'OpenRouter' };
+    }]);
+  }
+  if (!attempts.length) throw new Error('Kullanılabilir AI sağlayıcı yok. Ayarlar > AI Sağlayıcılar bölümünden en az bir anahtar girin.');
+  const errors = [];
+  for (const [name, fn] of attempts) {
+    try { return await fn(); }
+    catch (e) { errors.push(`${name}: ${e.message}`); }
+  }
+  throw new Error('Tüm AI sağlayıcılar başarısız → ' + errors.join(' | '));
+}
+
+// ---------------- Görsel zinciri: kaynak → Commons → Pexels → Pixabay ----------------
+
+function isUsableImage(url) {
+  if (!url) return false;
+  try {
+    const u = new URL(url);
+    if (u.hostname === 'news.google.com' || u.hostname.endsWith('.gstatic.com')) return false;
+    if (/favicon|logo|placeholder|no[-_]?image|avatar|sprite/i.test(u.pathname)) return false;
+    return true;
+  } catch { return false; }
+}
+
+export async function commonsImage(query, exclude = []) {
+  const api = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query + ' filetype:bitmap')}&gsrlimit=5&gsrnamespace=6&prop=imageinfo&iiprop=url|extmetadata&format=json&origin=*`;
+  const res = await fetch(api, { credentials: 'omit' });
+  if (!res.ok) throw new Error('Commons HTTP ' + res.status);
+  const data = await res.json();
+  const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+  const excluded = new Set((exclude || []).map(u => String(u).split('?')[0]));
+  for (const p of pages) {
+    const url = p?.imageinfo?.[0]?.url;
+    if (url && isUsableImage(url) && !excluded.has(url.split('?')[0])) return url;
+  }
+  return null;
+}
+
+export async function pexelsImage(query, key, exclude = []) {
+  const res = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=5`, {
+    headers: { Authorization: key }
+  });
+  if (!res.ok) throw new Error('Pexels HTTP ' + res.status);
+  const data = await res.json();
+  const excluded = new Set((exclude || []).map(u => String(u).split('?')[0]));
+  const photo = (data?.photos || []).find(p => p?.src?.large && !excluded.has(p.src.large.split('?')[0]));
+  return photo?.src?.large || null;
+}
+
+export async function pixabayImage(query, key, exclude = []) {
+  const res = await fetch(`https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(query)}&image_type=photo&per_page=5`);
+  if (!res.ok) throw new Error('Pixabay HTTP ' + res.status);
+  const data = await res.json();
+  const excluded = new Set((exclude || []).map(u => String(u).split('?')[0]));
+  const hit = (data?.hits || []).find(h => h?.largeImageURL && !excluded.has(h.largeImageURL.split('?')[0]));
+  return hit?.largeImageURL || null;
 }

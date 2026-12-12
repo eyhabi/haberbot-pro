@@ -1,21 +1,26 @@
 # 🤖 HaberBot Pro — AI Haber & SEO Botu (Chrome Eklentisi)
 
-Gemini yapay zekalı, tam otomatik haber portalı eklentisi. RSS kaynaklarından haber çeker,
-**Gemini ile %100 özgünleştirir**, otomatik görsel + görsel SEO uygular, **Google Trends**
-anahtar kelimelerini kullanır ve **Blogger'a otomatik yayınlar/taslak kaydeder**.
-Ek olarak Blogger editörünün içine gömülen **Yoast/RankMath tarzı canlı SEO analizörü** içerir.
+Çoklu AI destekli, tam otomatik haber portalı eklentisi. **50+ haber kaynağından** (TRT, NTV,
+Anadolu Ajansı, CNN Türk, BBC Türkçe, DW, Euronews, Hürriyet, Milliyet, Habertürk, Sözcü, T24,
+Bloomberg HT, Webrazzi, Technopat + Google Haberler) haber çeker, **AI zinciri ile %100
+özgünleştirir** (Gemini → Groq → OpenRouter), **otomatik görsel zinciri** uygular
+(kaynak → Wikimedia Commons → Pexels/Pixabay), **Google Trends** kullanır ve
+**Blogger'a otomatik yayınlar/taslak kaydeder**.
 
 ## ✨ Özellikler
 
-- 📡 **Canlı haber akışı** — sınırsız RSS kaynağı ekleyin; sırayla taranır, işlenmemiş en yeni haber alınır
-- 🧠 **Gemini AI ile özgünleştirme** — kaynak metin yeniden yorumlanır, kopya içerik engellenir
+- 📡 **Kategori bazlı kaynak havuzu** — 10 kategori (Son Dakika, Gündem, Ekonomi, Spor, Teknoloji, Bilim, Dünya, Sağlık, Kültür, Otomotiv); her kategoride 5-9 yayıncı + Google Haberler keşif akışı
+- 🔬 **Kaynak sağlığı testi** — tek tıkla tüm beslemelerin durumunu ve haber sayısını raporlar
+- 🧠 **Çoklu AI yedek zinciri** — Gemini → Groq → OpenRouter; bir sağlayıcı düşerse diğeri devralır (ücretsiz katmanlar)
 - 📝 **5N1K + H2/H3 + SSS yapısı** — profesyonel haber makalesi formatı
 - 🎯 **SEO paketi** — SEO başlık, meta açıklama, slug, 3-5 etiket, özet
-- 🖼️ **Otomatik görsel** — kaynak/og:image'dan bulunur, SEO'lu `alt` + `title` etiketi eklenir; istenirse ImgBB'ye otomatik yüklenir
+- 🖼️ **Görsel zinciri** — kaynak görseli → Wikimedia Commons (açık lisans) → Pexels → Pixabay; AI haber konusuna göre görsel sorgusu üretir; SEO'lu `alt` + `title`
+- 📱 **Sosyal medya paylaşım metinleri** — X, Facebook, LinkedIn için otomatik caption
+- 🔗 **Kaynak linki** — makale sonuna otomatik kaynak atıfı (dofollow)
 - 📈 **Google Trends entegrasyonu** — güncel trend kelimeler içeriğe dahil edilir
-- ⏰ **Tam otomatik zamanlama** — 5 dakikadan başlayan aralıklarla 7/24 çalışır
+- ⏰ **Profesyonel otomasyon** — tur başına 1-5 makale, günlük limit, aktif saat aralığı (örn. 08:00-23:00), 5 dakikadan başlayan sıklık
 - 📊 **Yoast tarzı canlı SEO analizörü** — blogger.com editöründe sağ altta "SEO" düğmesi; anahtar kelime yoğunluğu, başlık yapısı, okunabilirlik, alt etiketleri, SSS kontrolü ve 0-100 puan
-- 🗂️ **Yönetim paneli** — kaynak yönetimi, istatistikler, üretim geçmişi, loglar
+- 🗂️ **Yönetim paneli** — kategori/kaynak yönetimi, istatistikler, üretim geçmişi, loglar
 - 🔁 **Mükerrer koruması** — aynı haber asla iki kez işlenmez
 - 🛡️ **Taslak modu** — varsayılan olarak taslak kaydeder, siz onaylar sonra yayına girer
 
