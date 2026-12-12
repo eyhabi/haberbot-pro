@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>HaberBot Pro — Panel</title>
+  <link rel="stylesheet" href="dashboard.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="icons/icon48.png" alt="" /><div><h1>HaberBot Pro</h1><span>AI Haber &amp; SEO Otomasyonu</span></div></div>
+    <div class="top-actions">
+      <span id="autoStatus" class="badge">Otomatik: kapalı</span>
+      <button id="btnRunNow" class="btn primary">Şimdi Üret &amp; Yayınla</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="overview">Genel Bakış</button>
+    <button class="tab" data-tab="sources">Kaynaklar</button>
+    <button class="tab" data-tab="settings">Ayarlar</button>
+    <button class="tab" data-tab="history">Üretilen Haberler</button>
+    <button class="tab" data-tab="logs">Loglar</button>
+  </nav>
+
+  <main>
+    <!-- GENEL BAKIŞ -->
+    <section id="tab-overview" class="panel active">
+      <div class="stat-grid">
+        <div class="stat"><span class="num" id="statGenerated">0</span><span>Üretilen makale</span></div>
+        <div class="stat"><span class="num" id="statPublished">0</span><span>Blogger'a gönderilen</span></div>
+        <div class="stat"><span class="num" id="statFailed">0</span><span>Hatalı işlem</span></div>
+        <div class="stat"><span class="num" id="statSeen">0</span><span>İşlenen haber (mükerrer koruması)</span></div>
+      </div>
+      <div class="card">
+        <h3>Son Eylemler</h3>
+        <ul id="recentLogs" class="loglist compact"></ul>
+      </div>
+      <div class="card">
+        <h3>Son Üretilenler</h3>
+        <div id="recentHistory" class="history-mini"></div>
+      </div>
+    </section>
+
+    <!-- KAYNAKLAR -->
+    <section id="tab-sources" class="panel">
+      <div class="card">
+        <h3>RSS Kaynakları</h3>
+        <p class="hint">Haberlerin çekileceği RSS akışları. Sırayla taranır, işlenmemiş en yeni haber alınır.</p>
+        <div class="row">
+          <input id="newFeed" type="url" placeholder="https://ornek.com/rss" />
+          <button id="btnAddFeed" class="btn primary">Ekle</button>
+        </div>
+        <ul id="feedList" class="feedlist"></ul>
+      </div>
+      <div class="card">
+        <h3>Google Trends</h3>
+        <label class="switch-row">
+          <input type="checkbox" id="trendsEnabled" />
+          <span>Trend anahtar kelimeleri içerik üretiminde kullan</span>
+        </label>
+        <div class="row">
+          <label>Bölge (ülke kodu)</label>
+          <input id="trendsGeo" type="text" maxlength="3" placeholder="TR" />
+        </div>
+        <button id="btnTestTrends" class="btn">Trendleri Test Et</button>
+        <ul id="trendsPreview" class="feedlist"></ul>
+      </div>
+    </section>
+
+    <!-- AYARLAR -->
+    <section id="tab-settings" class="panel">
+      <div class="card">
+        <h3>1. Gemini Yapay Zeka</h3>
+        <div class="row"><label>API Anahtarı (Google AI Studio'dan alınır)</label>
+          <input id="geminiApiKey" type="password" placeholder="AIza..." /></div>
+        <div class="row"><label>Model</label>
+          <select id="geminiModel">
+            <option value="gemini-2.0-flash">gemini-2.0-flash (hızlı, önerilen)</option>
+            <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite (en ekonomik)</option>
+            <option value="gemini-1.5-pro">gemini-1.5-pro (en kaliteli)</option>
+          </select></div>
+      </div>
+
+      <div class="card">
+        <h3>2. Blogger Bağlantısı</h3>
+        <ol class="steps">
+          <li><a href="https://console.cloud.google.com/apis/credentials" target="_blank">Google Cloud Console</a> → OAuth Client ID (Web uygulaması) oluştur.</li>
+          <li>Yetkili yönlendirme URI'si olarak şunu ekle: <code id="redirectUri">—</code></li>
+          <li>Client ID ve Secret'ı aşağıya yapıştır, ardından "Hesabı Bağla"ya bas.</li>
+        </ol>
+        <div class="row"><label>Client ID</label><input id="clientId" type="text" placeholder="xxxx.apps.googleusercontent.com" /></div>
+        <div class="row"><label>Client Secret</label><input id="clientSecret" type="password" /></div>
+        <div class="row">
+          <button id="btnOAuth" class="btn primary">Hesabı Bağla</button>
+          <button id="btnListBlogs" class="btn">Blogları Getir</button>
+          <span id="blogStatus" class="hint"></span>
+        </div>
+        <div class="row"><label>Blog</label><select id="blogId"></select></div>
+        <div class="row"><label>Yayın modu</label>
+          <select id="publishMode">
+            <option value="draft">Taslak olarak kaydet (önerilen)</option>
+            <option value="publish">Doğrudan yayına al</option>
+          </select></div>
+      </div>
+
+      <div class="card">
+        <h3>3. İçerik Üretimi</h3>
+        <div class="row"><label>Kelime sayısı (hedef)</label><input id="wordCount" type="number" min="200" max="2000" step="50" /></div>
+        <div class="row"><label>Üslup</label>
+          <select id="tone">
+            <option value="haber">Tarafsız haber dili</option>
+            <option value="analiz">Analitik / derinlemesine</option>
+            <option value="blog">Samimi blog dili</option>
+          </select></div>
+        <div class="row"><label>Sabit anahtar kelimeler (virgülle)</label>
+          <input id="fixedKeywords" type="text" placeholder="ekonomi, teknoloji, spor" /></div>
+        <div class="row"><label>Editör notu / talimat (isteğe bağlı)</label>
+          <input id="authorNote" type="text" placeholder="Örn: her makaleye kaynak belirtme cümlesi ekle" /></div>
+      </div>
+
+      <div class="card">
+        <h3>4. Görsel</h3>
+        <div class="row"><label>Görsel modu</label>
+          <select id="imageMode">
+            <option value="hotlink">Kaynak görseline direkt bağlantı (önerilen)</option>
+            <option value="imgbb">ImgBB'ye otomatik yükle (ücretsiz API anahtarı gerekir)</option>
+            <option value="none">Görsel kullanma</option>
+          </select></div>
+        <div class="row"><label>ImgBB API anahtarı (opsiyonel)</label>
+          <input id="imgbbKey" type="password" placeholder="api.imgbb.com'dan ücretsiz alın" /></div>
+        <p class="hint">Görsellere otomatik olarak SEO uyumlu <code>alt</code> ve <code>title</code> etiketi atanır.</p>
+      </div>
+
+      <div class="card">
+        <h3>5. Otomasyon</h3>
+        <label class="switch-row"><input type="checkbox" id="autoEnabled" /><span>Otomatik çalışma açık</span></label>
+        <div class="row"><label>Çalışma sıklığı (dakika, en az 5)</label>
+          <input id="intervalMinutes" type="number" min="5" max="1440" /></div>
+        <p class="hint">Chrome açık olduğu sürece seçtiğin aralıkla haber otomatik üretilir ve Blogger'a gönderilir.</p>
+      </div>
+
+      <div class="actions-bar"><button id="btnSave" class="btn primary big">Ayarları Kaydet</button><span id="saveMsg" class="hint"></span></div>
+    </section>
+
+    <!-- GEÇMİŞ -->
+    <section id="tab-history" class="panel">
+      <div class="card">
+        <div class="row spread">
+          <h3>Üretilen Haberler</h3>
+          <button id="btnClearHistory" class="btn danger small">Geçmişi Temizle</button>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </div>
+    </section>
+
+    <!-- LOGLAR -->
+    <section id="tab-logs" class="panel">
+      <div class="card">
+        <h3>İşlem Logları</h3>
+        <ul id="logList" class="loglist"></ul>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>
