@@ -1,6 +1,6 @@
 import {
   getSettings, saveSettings, callAIChain, fetchFeed, fetchTrends,
-  hashStr, slugify, excerpt, stripHtml, uuid,
+  hashStr, slugify, excerpt, stripHtml, uuid, fetchT,
   catalogFeeds, commonsImage, pexelsImage, pixabayImage
 } from './utils.js';
 
@@ -61,7 +61,7 @@ async function exchangeCode(code, settings) {
     redirect_uri: redirectUri(),
     grant_type: 'authorization_code'
   });
-  const res = await fetch('https://oauth2.googleapis.com/token', {
+  const res = await fetchT('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body
@@ -80,7 +80,7 @@ async function refreshAccessToken(settings) {
     client_secret: settings.clientSecret,
     grant_type: 'refresh_token'
   });
-  const res = await fetch('https://oauth2.googleapis.com/token', {
+  const res = await fetchT('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body
@@ -137,7 +137,7 @@ export async function getAccessToken() {
 
 async function bloggerFetch(path, options = {}) {
   const token = await getAccessToken();
-  const res = await fetch(`https://www.googleapis.com/blogger/v3${path}`, {
+  const res = await fetchT(`https://www.googleapis.com/blogger/v3${path}`, {
     ...options,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -171,7 +171,7 @@ async function findImage(item, settings, imageQuery = '') {
     if (isUsable(item.image)) exclude.push(item.image);
   } else {
     try {
-      const res = await fetch(item.link, { credentials: 'omit' });
+      const res = await fetchT(item.link, { credentials: 'omit' });
       const html = await res.text();
       const og = (html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) || [])[1] ||
         (html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i) || [])[1];
@@ -213,7 +213,7 @@ function isUsable(url) {
 }
 
 async function uploadToImgbb(imageUrl, settings) {
-  const res = await fetch(imageUrl, { credentials: 'omit' });
+  const res = await fetchT(imageUrl, { credentials: 'omit' });
   const blob = await res.blob();
   const b64 = await new Promise((resolve, reject) => {
     const r = new FileReader();
@@ -222,7 +222,7 @@ async function uploadToImgbb(imageUrl, settings) {
     r.readAsDataURL(blob);
   });
   const body = new URLSearchParams({ key: settings.imgbbKey, image: b64 });
-  const up = await fetch('https://api.imgbb.com/1/upload', { method: 'POST', body });
+  const up = await fetchT('https://api.imgbb.com/1/upload', { method: 'POST', body });
   const data = await up.json().catch(() => ({}));
   if (!up.ok || !data?.data?.url) throw new Error('ImgBB yüklemesi başarısız.');
   return data.data.url;
@@ -322,7 +322,7 @@ async function pickFeedItem(settings) {
 
 async function fetchArticleText(item) {
   try {
-    const res = await fetch(item.link, { credentials: 'omit' });
+    const res = await fetchT(item.link, { credentials: 'omit' });
     const html = await res.text();
     const paras = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
       .map(m => stripHtml(m[1]))
@@ -444,10 +444,20 @@ async function generateOne(settings, { forceItem } = {}) {
 }
 
 let running = false;
+let runningSince = 0;
+const RUN_TIMEOUT_MS = 4 * 60 * 1000;
+
+function isStale() {
+  return running && runningSince > 0 && Date.now() - runningSince > RUN_TIMEOUT_MS;
+}
 
 export async function runOnce() {
-  if (running) { await log('info', 'Bir işlem zaten çalışıyor, atlandı.'); return null; }
+  if (running && !isStale()) { await log('info', 'Bir işlem zaten çalışıyor, atlandı.'); return null; }
+  if (running && isStale()) {
+    await log('error', 'Önceki işlem askıda kalmıştı (4 dk), zorla sıfırlandı ve yeniden başlatıldı.');
+  }
   running = true;
+  runningSince = Date.now();
   try {
     const settings = await getSettings();
     if (settings.autoEnabled && !withinActiveHours(settings)) {

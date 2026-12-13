@@ -91,6 +91,12 @@ export function hashStr(str) {
 
 // --- Hafif RSS/Atom ayrıştırıcı (service worker'da DOMParser yok) ---
 
+export function fetchT(url, opts = {}, ms = 20000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(new Error('zaman aşımı (' + ms + 'ms)')), ms);
+  return fetch(url, { ...opts, signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
+
 function pick(block, tags) {
   for (const tag of tags) {
     const re = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i');
@@ -134,7 +140,7 @@ export function stripHtml(html) {
 }
 
 export async function fetchFeed(url) {
-  const res = await fetch(url, { credentials: 'omit' });
+  const res = await fetchT(url, { credentials: "omit" });
   if (!res.ok) throw new Error('Feed HTTP ' + res.status + ' — ' + url);
   const xml = await res.text();
   const items = [];
@@ -180,7 +186,7 @@ export async function callGemini({ apiKey, model, prompt, schema, temperature = 
       ...(schema ? { responseSchema: schema } : {})
     }
   };
-  const res = await fetch(url, {
+  const res = await fetchT(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
@@ -205,7 +211,7 @@ export async function callGemini({ apiKey, model, prompt, schema, temperature = 
 
 export async function fetchTrends(geo = 'TR') {
   const url = `https://trends.google.com/trending/rss?geo=${encodeURIComponent(geo)}`;
-  const res = await fetch(url, { credentials: 'omit' });
+  const res = await fetchT(url, { credentials: "omit" });
   if (!res.ok) throw new Error('Trends HTTP ' + res.status);
   const xml = await res.text();
   return [...xml.matchAll(/<item[^>]*>([\s\S]*?)<\/item>/gi)]
@@ -240,8 +246,8 @@ export const NEWS_CATEGORIES = {
       { url: 'https://www.cnnturk.com/feed/rss/turkiye/news', source: 'CNN Türk' },
       { url: 'https://www.hurriyet.com.tr/rss/gundem', source: 'Hürriyet' },
       { url: 'https://www.milliyet.com.tr/rss/gundem', source: 'Milliyet' },
-      { url: 'https://www.sozcu.com.tr/feeds/all-news.xml', source: 'Sözcü' },
-      { url: 'https://t24.com.tr/rss/haberler', source: 'T24' },
+      { url: 'https://www.sozcu.com.tr/feed/', source: 'Sözcü' },
+      { url: 'https://t24.com.tr/rss', source: 'T24' },
       { url: GN('Türkiye gündem'), source: 'Google Haberler' }
     ]
   },
@@ -350,7 +356,7 @@ function extractJson(text) {
 }
 
 async function callOpenAICompatible({ endpoint, apiKey, model, prompt, providerName }) {
-  const res = await fetch(endpoint, {
+  const res = await fetchT(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
@@ -423,7 +429,7 @@ function isUsableImage(url) {
 
 export async function commonsImage(query, exclude = []) {
   const api = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query + ' filetype:bitmap')}&gsrlimit=5&gsrnamespace=6&prop=imageinfo&iiprop=url|extmetadata&format=json&origin=*`;
-  const res = await fetch(api, { credentials: 'omit' });
+  const res = await fetchT(api, { credentials: "omit" });
   if (!res.ok) throw new Error('Commons HTTP ' + res.status);
   const data = await res.json();
   const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
@@ -436,7 +442,7 @@ export async function commonsImage(query, exclude = []) {
 }
 
 export async function pexelsImage(query, key, exclude = []) {
-  const res = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=5`, {
+  const res = await fetchT(`https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=5`, {
     headers: { Authorization: key }
   });
   if (!res.ok) throw new Error('Pexels HTTP ' + res.status);
@@ -447,7 +453,7 @@ export async function pexelsImage(query, key, exclude = []) {
 }
 
 export async function pixabayImage(query, key, exclude = []) {
-  const res = await fetch(`https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(query)}&image_type=photo&per_page=5`);
+  const res = await fetchT(`https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(query)}&image_type=photo&per_page=5`);
   if (!res.ok) throw new Error('Pixabay HTTP ' + res.status);
   const data = await res.json();
   const excluded = new Set((exclude || []).map(u => String(u).split('?')[0]));
