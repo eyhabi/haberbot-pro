@@ -53,7 +53,7 @@ main { max-width: 860px; margin: 0 auto; padding: 24px; }
 .hint { color: var(--muted); font-size: 12px; }
 code { background: var(--panel); padding: 2px 6px; border-radius: 4px; font-size: 12px; word-break: break-all; }
 
-.stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 18px; }
 .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; text-align: center; }
 .stat .num { display: block; font-size: 26px; font-weight: 700; color: var(--primary); }
 .stat span:last-child { color: var(--muted); font-size: 12px; }

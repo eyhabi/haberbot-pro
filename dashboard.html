@@ -28,6 +28,7 @@
       <div class="stat-grid">
         <div class="stat"><span class="num" id="statGenerated">0</span><span>Üretilen makale</span></div>
         <div class="stat"><span class="num" id="statPublished">0</span><span>Blogger'a gönderilen</span></div>
+        <div class="stat"><span class="num" id="statToday">0</span><span>Bugün üretilen</span></div>
         <div class="stat"><span class="num" id="statFailed">0</span><span>Hatalı işlem</span></div>
         <div class="stat"><span class="num" id="statSeen">0</span><span>İşlenen haber (mükerrer koruması)</span></div>
       </div>
@@ -103,11 +104,17 @@
       <div class="card">
         <h3>2. İçerik Üretimi</h3>
         <div class="row"><label>Kelime sayısı (hedef)</label><input id="wordCount" type="number" min="200" max="2000" step="50" /></div>
-        <div class="row"><label>Üslup</label>
+        <div class="row"><label>İçerik türü</label>
           <select id="tone">
-            <option value="haber">Tarafsız haber dili</option>
-            <option value="analiz">Analitik / derinlemesine</option>
-            <option value="blog">Samimi blog dili</option>
+            <option value="haber">5N1K Haber (standart)</option>
+            <option value="flash">⚡ Flaş haber (kısa)</option>
+            <option value="analiz">📊 Analiz / değerlendirme</option>
+            <option value="liste">📋 Liste makalesi (5-15 madde)</option>
+            <option value="rehber">🧭 Adım adım rehber</option>
+            <option value="inceleme">🔍 İnceleme (artı/eksi)</option>
+            <option value="karsilastirma">⚖️ Karşılaştırma</option>
+            <option value="sorucevap">❓ Soru-cevap</option>
+            <option value="blog">✍️ Samimi blog</option>
           </select></div>
         <div class="row"><label>Sabit anahtar kelimeler (virgülle)</label>
           <input id="fixedKeywords" type="text" placeholder="ekonomi, teknoloji, spor" /></div>

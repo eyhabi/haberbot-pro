@@ -14,15 +14,19 @@ function send(type, extra = {}) {
 async function init() {
   try {
     const { state } = await send('getState');
+    const today = new Date().toDateString();
     $('#stGenerated').textContent = state.stats?.generated || 0;
     $('#stPublished').textContent = state.stats?.published || 0;
-    $('#stFailed').textContent = state.stats?.failed || 0;
+    $('#stToday').textContent = state.stats?.todayDate === today ? (state.stats?.today || 0) : 0;
     const auto = $('#autoStatus');
+    const btnAuto = $('#btnAuto');
     if (state.autoEnabled) {
       auto.textContent = `Otomatik çalışma AÇIK — her ${state.intervalMinutes} dakikada bir`;
       auto.classList.add('on');
+      btnAuto.textContent = '⏸️ Otomatik Çalışmayı Durdur';
     } else {
-      auto.textContent = 'Otomatik çalışma kapalı (panelde açabilirsiniz)';
+      auto.textContent = 'Otomatik çalışma kapalı';
+      btnAuto.textContent = '▶️ Otomatik Çalışmayı Aç';
     }
   } catch (e) {
     $('#msg').textContent = e.message;
@@ -48,5 +52,20 @@ $('#btnRun').addEventListener('click', async () => {
 });
 
 $('#btnPanel').addEventListener('click', () => chrome.runtime.openOptionsPage());
+
+$('#btnAuto').addEventListener('click', async () => {
+  const btn = $('#btnAuto');
+  btn.disabled = true;
+  try {
+    const { state } = await send('getState');
+    await send('saveSettings', { patch: { autoEnabled: !state.autoEnabled } });
+    await init();
+  } catch (e) {
+    $('#msg').textContent = '❌ ' + e.message;
+    $('#msg').classList.add('err');
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 init();

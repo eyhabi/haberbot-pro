@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
   intervalMinutes: 60,
   autoEnabled: false,
   wordCount: 500,
+  format: 'haber',
   tone: 'haber',
   language: 'tr',
   imageMode: 'auto', // auto | hotlink | commons | stock | none
@@ -247,7 +248,6 @@ export const NEWS_CATEGORIES = {
       { url: 'https://www.hurriyet.com.tr/rss/gundem', source: 'Hürriyet' },
       { url: 'https://www.milliyet.com.tr/rss/gundem', source: 'Milliyet' },
       { url: 'https://www.sozcu.com.tr/feed/', source: 'Sözcü' },
-      { url: 'https://t24.com.tr/rss', source: 'T24' },
       { url: GN('Türkiye gündem'), source: 'Google Haberler' }
     ]
   },
@@ -378,13 +378,18 @@ async function callOpenAICompatible({ endpoint, apiKey, model, prompt, providerN
   return { parsed: extractJson(content), usage: data?.usage || {} };
 }
 
+export function splitKeys(raw) {
+  return String(raw || '').split(/[\n,;]+/).map(k => k.trim()).filter(Boolean);
+}
+
 export async function callAIChain(settings, { prompt, schema }) {
   const attempts = [];
   if (settings.aiProvider === 'auto' || settings.aiProvider === 'gemini') {
-    if (settings.geminiApiKey) attempts.push(['gemini', async () => {
-      const r = await callGemini({ apiKey: settings.geminiApiKey, model: settings.geminiModel, prompt, schema });
-      return { ...r, provider: 'Gemini' };
-    }]);
+    const keys = splitKeys(settings.geminiApiKey);
+    keys.forEach((key, idx) => attempts.push([`gemini#${idx + 1}`, async () => {
+      const r = await callGemini({ apiKey: key, model: settings.geminiModel, prompt, schema });
+      return { ...r, provider: `Gemini (anahtar ${idx + 1})` };
+    }]));
   }
   if (settings.aiProvider === 'auto' || settings.aiProvider === 'groq') {
     if (settings.groqKey) attempts.push(['groq', async () => {

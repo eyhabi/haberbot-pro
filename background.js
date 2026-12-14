@@ -162,6 +162,28 @@ export async function listBlogs() {
 
 // ---------------- Görsel ----------------
 
+function normalizeTitle(t) {
+  const map = { 'ç': 'c', 'ğ': 'g', 'ı': 'i', 'ö': 'o', 'ş': 's', 'ü': 'u', 'â': 'a', 'î': 'i', 'û': 'u' };
+  return String(t || '').toLowerCase()
+    .replace(/[çğıöşüâîû]/g, ch => map[ch] || ch)
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+async function isDuplicateOnBlog(blogId, title) {
+  try {
+    const data = await bloggerFetch(`/blogs/${blogId}/posts?maxResults=50&fields=items(title)`);
+    const norm = normalizeTitle(title);
+    return (data.items || []).some(p => {
+      const other = normalizeTitle(p.title);
+      if (!other) return false;
+      return other === norm || other.includes(norm) || norm.includes(other);
+    });
+  } catch (e) {
+    await log('error', 'Blog mükerrer kontrolü başarısız (gönderiliyor): ' + e.message);
+    return false;
+  }
+}
+
 async function findImage(item, settings, imageQuery = '') {
   if (settings.imageMode === 'none') return { url: null, origin: '' };
   const exclude = [];
@@ -232,9 +254,15 @@ async function uploadToImgbb(imageUrl, settings) {
 
 function buildPrompt({ item, trends, settings, articleText }) {
   const toneMap = {
-    haber: 'tarafsız, profesyonel bir haber dili',
-    analiz: 'derinlemesine, analitik bir dil',
-    blog: 'samimi ve akıcı bir blog dili'
+    haber: 'tarafsız, profesyonel bir haber dili; 5N1K girişi',
+    analiz: 'derinlemesine, analitik bir dil; neden-sonuç vurgusu',
+    blog: 'samimi ve akıcı bir blog dili',
+    flash: 'kısa ve vurucu flaş haber dili; 150-250 kelime yeterli',
+    liste: 'liste makalesi; gövde <h3> başlıklı 5-15 maddeden oluşsun',
+    rehber: 'adım adım rehber dili; numaralı adımlar kullan',
+    inceleme: 'inceleme dili; artılar/eksiler bölümü içer',
+    karsilastirma: 'karşılaştırma dili; kıyas tablosu veya yan yana listeler kullan',
+    sorucevap: 'soru-cevap formatı; her H2 bir soru olsun, altında net cevap'
   };
   const kw = [...(settings.fixedKeywords || []), ...(settings.trendsEnabled ? trends.slice(0, 3) : [])]
     .filter(Boolean).join(', ');
@@ -263,7 +291,9 @@ JSON olarak döndürülmesi gereken alanlar:
 - content: yukarıdaki kurallara uygun HTML makale gövdesi
 - labels: 3-5 adet Blogger etiketi (dizi)
 - imageAlt: öne çıkan görsel için SEO uyumlu alt metni
-- imageQuery: görsel araması için 2-4 kelimelik açıklayıcı İngilizce fotoğraf sorgusu (örn. "istanbul traffic night")
+- imageQuery: görsel araması için 2-4 kelimelik açıklayıcı İngilizce fotoğraf sorgusu (örn. "istanbul traffic night"); somut, fotoğraflanabilir konu; kişi adı kullanma
+- focusKeyword: makalenin odak anahtar kelimesi (2-4 kelime)
+- sensitive: haber ölüm, kaza, suç, savaş, hastalık, taciz veya çocuk zarar görme içeriyorsa true, değilse false
 - summary: 1-2 cümlelik özet${settings.socialPosts ? `\n- social: obje; x (280 karakter, 1-2 hashtag), facebook (2-3 cümle, link daveti), linkedin (profesyonel 2-4 cümle) alanlarıyla paylaşım metinleri` : ''}`;
 }
 
@@ -278,6 +308,8 @@ const SCHEMA = {
     labels: { type: 'ARRAY', items: { type: 'STRING' } },
     imageAlt: { type: 'STRING' },
     imageQuery: { type: 'STRING' },
+    focusKeyword: { type: 'STRING' },
+    sensitive: { type: 'BOOLEAN' },
     summary: { type: 'STRING' },
     social: {
       type: 'OBJECT',
@@ -366,10 +398,14 @@ async function generateOne(settings, { forceItem } = {}) {
   });
   await bumpStats({ tokens: (usage.totalTokenCount || usage.total_tokens || 0), generated: 1 });
   if (provider) await log('info', `AI sağlayıcı: ${provider}`);
+  if (article.focusKeyword) await log('info', `🎯 Odak kelime: ${article.focusKeyword}`);
+  if (article.focusKeyword) await log('info', `🎯 Odak kelime: ${article.focusKeyword}`);
 
-  // Görsel zinciri
+  // Görsel zinciri — hassas konularda yanıltıcı görsel kullanma
   let imageUrl = null;
-  if (settings.imageMode !== 'none') {
+  if (article.sensitive) {
+    await log('info', '🛡️ Hassas konu tespit edildi, görsel eklenmedi.');
+  } else if (settings.imageMode !== 'none') {
     const found = await findImage(item, settings, article.imageQuery || '');
     imageUrl = found.url;
     if (imageUrl) await log('info', `Görsel kaynağı: ${found.origin}`);
@@ -392,7 +428,11 @@ async function generateOne(settings, { forceItem } = {}) {
   // Blogger'a gönder
   let postUrl = '';
   let status = settings.publishMode === 'publish' ? 'yayınlandı' : 'taslak olarak kaydedildi';
-  if (settings.blogId) {
+  if (settings.blogId && await isDuplicateOnBlog(settings.blogId, article.title)) {
+    await log('error', `⛔ Blogda benzer başlık zaten var, gönderilmedi: ${excerpt(article.title, 60)}`);
+    status = 'blogda mükerrer, gönderilmedi';
+    postUrl = '';
+  } else if (settings.blogId) {
     const created = await bloggerFetch(
       `/blogs/${settings.blogId}/posts/?isDraft=${settings.publishMode === 'draft'}`,
       {
@@ -431,7 +471,7 @@ async function generateOne(settings, { forceItem } = {}) {
     category: item.category || '',
     social: article.social || null,
     blogUrl: postUrl,
-    status: settings.blogId ? (settings.publishMode === 'publish' ? 'published' : 'draft') : 'generated'
+    status: settings.blogId ? (postUrl ? (settings.publishMode === 'publish' ? 'published' : 'draft') : 'duplicate') : (article.sensitive ? 'generated-noimage' : 'generated'),
   }, ...(s.history || [])].slice(0, MAX_HISTORY);
   const seen = { ...(s.seen || {}), [seenKey]: Date.now() };
   const seenKeys = Object.keys(seen);
@@ -446,18 +486,50 @@ async function generateOne(settings, { forceItem } = {}) {
 let running = false;
 let runningSince = 0;
 const RUN_TIMEOUT_MS = 4 * 60 * 1000;
+const RUN_KEY = 'hb_run';
 
-function isStale() {
-  return running && runningSince > 0 && Date.now() - runningSince > RUN_TIMEOUT_MS;
+function startKeepAlive() {
+  const timer = setInterval(() => { chrome.runtime.getPlatformInfo().catch(() => {}); }, 20000);
+  return () => clearInterval(timer);
 }
 
+async function readRunState() {
+  const o = await chrome.storage.local.get(RUN_KEY);
+  return o[RUN_KEY] || {};
+}
+
+async function writeRunState(state) {
+  await chrome.storage.local.set({ [RUN_KEY]: state });
+}
+
+function isStale(since) {
+  return since > 0 && Date.now() - since > RUN_TIMEOUT_MS;
+}
+
+// Service worker yeniden başladığında yarım kalan işlemi tespit et ve temizle.
+chrome.runtime.onStartup.addListener(async () => {
+  const s = await getSettings();
+  await applyAlarm(s);
+  const r = await readRunState();
+  if (r.running) {
+    await writeRunState({ running: false });
+    await log('error', '⚠️ Tarayıcı/worker yeniden başladığı için önceki işlem yarıda kesilmişti. Sıfırlandı.');
+  }
+});
+
 export async function runOnce() {
-  if (running && !isStale()) { await log('info', 'Bir işlem zaten çalışıyor, atlandı.'); return null; }
-  if (running && isStale()) {
-    await log('error', 'Önceki işlem askıda kalmıştı (4 dk), zorla sıfırlandı ve yeniden başlatıldı.');
+  const persisted = await readRunState();
+  if ((running || persisted.running) && !isStale(running ? runningSince : (persisted.since || 0))) {
+    await log('info', 'Bir işlem zaten çalışıyor, atlandı.');
+    return null;
+  }
+  if ((running && isStale(runningSince)) || (persisted.running && isStale(persisted.since))) {
+    await log('error', 'Önceki işlem askıda kalmıştı, sıfırlandı ve yeniden başlatıldı.');
   }
   running = true;
   runningSince = Date.now();
+  await writeRunState({ running: true, since: runningSince });
+  const stopKeepAlive = startKeepAlive();
   try {
     const settings = await getSettings();
     if (settings.autoEnabled && !withinActiveHours(settings)) {
@@ -490,7 +562,9 @@ export async function runOnce() {
     if (!results.length) throw new Error('Bu turda makale üretilemedi (loglara bakın).');
     return results.length === 1 ? results[0] : { batch: results.length, results };
   } finally {
+    stopKeepAlive();
     running = false;
+    await writeRunState({ running: false });
   }
 }
 

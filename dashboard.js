@@ -91,8 +91,10 @@ async function refreshState() {
   $('#autoStatus').classList.toggle('on', !!state.autoEnabled);
 
   const st = state.stats || {};
+  const todayStr = new Date().toDateString();
   $('#statGenerated').textContent = st.generated || 0;
   $('#statPublished').textContent = st.published || 0;
+  $('#statToday').textContent = st.todayDate === todayStr ? (st.today || 0) : 0;
   $('#statFailed').textContent = st.failed || 0;
   $('#statSeen').textContent = Object.keys(state.seen || {}).length;
 
@@ -142,7 +144,7 @@ function renderHistory(history) {
       <h4>${esc(h.title)}</h4>
       <div class="meta">
         <span>${timeAgo(h.t)}</span>
-        <span>Durum: ${h.status === 'published' ? '✅ yayınlandı' : h.status === 'draft' ? '📝 taslak' : 'üretildi'}</span>
+        <span>Durum: ${h.status === 'published' ? '✅ yayınlandı' : h.status === 'draft' ? '📝 taslak' : h.status === 'duplicate' ? '⛔ blogda mükerrer' : h.status === 'generated-noimage' ? '📄 üretildi (hassas konu, görselsiz)' : 'üretildi'}</span>
         ${h.blogUrl ? `<a href="${esc(h.blogUrl)}" target="_blank">Blogda gör →</a>` : ''}
         ${h.source ? `<a href="${esc(h.source)}" target="_blank">kaynak</a>` : ''}
       </div>

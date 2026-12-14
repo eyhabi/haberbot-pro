@@ -12,6 +12,11 @@ Bloomberg HT, Webrazzi, Technopat + Google Haberler) haber çeker, **AI zinciri 
 - 📡 **Kategori bazlı kaynak havuzu** — 10 kategori (Son Dakika, Gündem, Ekonomi, Spor, Teknoloji, Bilim, Dünya, Sağlık, Kültür, Otomotiv); her kategoride 5-9 yayıncı + Google Haberler keşif akışı
 - 🔬 **Kaynak sağlığı testi** — tek tıkla tüm beslemelerin durumunu ve haber sayısını raporlar
 - 🧠 **Çoklu AI yedek zinciri** — Gemini → Groq → OpenRouter; bir sağlayıcı düşerse diğeri devralır (ücretsiz katmanlar)
+- 🔑 **Gemini anahtar havuzu** — birden çok API anahtarını alt alta girin; kota dolan anahtar atlanıp sıradakine geçilir
+- 🛡️ **Hassas konu tespiti** — ölüm/kaza/savaş haberlerinde yanıltıcı görsel yerine görselsiz yayın
+- ✍️ **8 içerik türü** — 5N1K haber, flaş, analiz, liste, rehber, inceleme, karşılaştırma, soru-cevap
+- ⛔ **Blog mükerrer kontrolü** — blogunuzdaki son 50 yazıyla başlık benzerliği karşılaştırılır
+- 🔄 **Sürekli otomatik çalışma** — service worker koruma (keepalive) sayesinde uzun işlemlerde bile kesinti olmadan tur tur üretir
 - 📝 **5N1K + H2/H3 + SSS yapısı** — profesyonel haber makalesi formatı
 - 🎯 **SEO paketi** — SEO başlık, meta açıklama, slug, 3-5 etiket, özet
 - 🖼️ **Görsel zinciri** — kaynak görseli → Wikimedia Commons (açık lisans) → Pexels → Pixabay; AI haber konusuna göre görsel sorgusu üretir; SEO'lu `alt` + `title`
