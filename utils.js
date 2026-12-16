@@ -31,7 +31,8 @@ export const DEFAULT_SETTINGS = {
   trendsKeywords: [],
   fixedKeywords: [],
   authorNote: '',
-  enabledCategories: ['sondakika', 'gundem', 'ekonomi', 'spor', 'teknoloji', 'dunya'],
+  enabledCategories: ['sondakika', 'gundem', 'ekonomi', 'spor', 'teknoloji', 'dunya', 'magazin', 'sakarya', 'amasya'],
+  catsMigrated121: false,
   useGoogleNews: true,
   useCatalogSources: true,
   articlesPerRun: 1,
@@ -65,11 +66,17 @@ const DEPRECATED_MODELS = {
 export async function getSettings() {
   const obj = await chrome.storage.local.get(SETTINGS_KEY);
   const s = { ...DEFAULT_SETTINGS, ...(obj[SETTINGS_KEY] || {}) };
+  let dirty = false;
   const upgraded = DEPRECATED_MODELS[s.geminiModel];
-  if (upgraded) {
-    s.geminiModel = upgraded;
-    chrome.storage.local.set({ [SETTINGS_KEY]: s }).catch(() => {});
+  if (upgraded) { s.geminiModel = upgraded; dirty = true; }
+  // v1.2.1: yeni kategorileri (magazin, sakarya, amasya) mevcut kullanıcılara ekle
+  if (!s.catsMigrated121) {
+    const add = ['magazin', 'sakarya', 'amasya'].filter(c => !(s.enabledCategories || []).includes(c));
+    if (add.length) s.enabledCategories = [...(s.enabledCategories || []), ...add];
+    s.catsMigrated121 = true;
+    dirty = true;
   }
+  if (dirty) chrome.storage.local.set({ [SETTINGS_KEY]: s }).catch(() => {});
   return s;
 }
 
@@ -271,7 +278,10 @@ export const NEWS_CATEGORIES = {
       { url: 'https://www.cnnturk.com/feed/rss/spor/news', source: 'CNN Türk' },
       { url: 'https://www.hurriyet.com.tr/rss/spor', source: 'Hürriyet' },
       { url: 'https://www.milliyet.com.tr/rss/spor', source: 'Milliyet' },
-      { url: GN('spor transfer'), source: 'Google Haberler' }
+      { url: 'https://www.haberturk.com/rss/kategori/spor.xml', source: 'Habertürk Spor' },
+      { url: 'https://www.aa.com.tr/tr/rss/default?cat=spor', source: 'Anadolu Ajansı Spor' },
+      { url: GN('spor transfer'), source: 'Google Haberler' },
+      { url: GN('Süper Lig maç'), source: 'Google Haberler' }
     ]
   },
   teknoloji: {
@@ -303,7 +313,44 @@ export const NEWS_CATEGORIES = {
       { url: 'https://rss.dw.com/rdf/rss-tur-all', source: 'DW Türkçe' },
       { url: 'https://tr.euronews.com/rss', source: 'Euronews' },
       { url: 'https://www.hurriyet.com.tr/rss/dunya', source: 'Hürriyet' },
+      { url: 'https://www.aljazeera.com/xml/rss/all.xml', source: 'Al Jazeera (EN)' },
+      { url: 'https://sputnikglobe.com/export/rss2/archive/index.xml', source: 'Sputnik (EN)' },
+      { url: 'https://www.rt.com/rss/news/', source: 'RT (EN)' },
       { url: GN('dünya haberleri'), source: 'Google Haberler' }
+    ]
+  },
+  magazin: {
+    label: 'Magazin & Ünlüler',
+    feeds: [
+      { url: 'https://www.haberturk.com/rss/kategori/magazin.xml', source: 'Habertürk Magazin' },
+      { url: 'https://www.cnnturk.com/feed/rss/magazin/news', source: 'CNN Türk Magazin' },
+      { url: 'https://www.hurriyet.com.tr/rss/magazin', source: 'Hürriyet Kelebek' },
+      { url: GN('magazin ünlü'), source: 'Google Haberler' }
+    ]
+  },
+  sakarya: {
+    label: 'Yerel: Sakarya',
+    feeds: [
+      { url: 'https://www.habersakarya.com/rss', source: 'Haber Sakarya' },
+      { url: 'https://www.ayrintigazetesi.com/rss', source: 'Ayrıntı Gazetesi (Sakarya)' },
+      { url: 'https://www.medyabar.com/rss', source: 'Medyabar' },
+      { url: GN('Sakarya son dakika'), source: 'Google Haberler' },
+      { url: GN('Sakarya Adapazarı'), source: 'Google Haberler' },
+      { url: GN('Sakarya Serdivan Erenler'), source: 'Google Haberler' },
+      { url: GN('Sakarya Akyazı Hendek'), source: 'Google Haberler' },
+      { url: GN('Sakarya Karasu Sapanca Kocaali'), source: 'Google Haberler' }
+    ]
+  },
+  amasya: {
+    label: 'Yerel: Amasya',
+    feeds: [
+      { url: 'https://www.amasyagazetesi.com/rss', source: 'Amasya Gazetesi' },
+      { url: 'https://www.merzifonhaber.com/rss', source: 'Merzifon Haber' },
+      { url: 'https://www.karadenizhaberajansi.com/rss', source: 'Karadeniz Haber Ajansı' },
+      { url: GN('Amasya son dakika'), source: 'Google Haberler' },
+      { url: GN('Amasya Merzifon'), source: 'Google Haberler' },
+      { url: GN('Amasya Suluova Taşova'), source: 'Google Haberler' },
+      { url: GN('Amasya Gümüşhacıköy Göynücek'), source: 'Google Haberler' }
     ]
   },
   saglik: {
